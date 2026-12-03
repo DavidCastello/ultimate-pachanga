@@ -206,7 +206,7 @@ valoración de ese partido es `40 / 40 × 10 = 10`. Si además tuvo Puskas, ser�
 Los goles no puntúan por sí solos; solo cuentan si llegan como un atributo, por
 ejemplo Pichichi.
 
-## 4. Confianza y ajuste
+## 4. Confianza orientativa
 
 La confianza mira la disponibilidad reciente: de los **últimos 6 partidos
 puntuados de la liga**, cuántos ha jugado ese jugador.
@@ -219,21 +219,19 @@ confianza visual   = 100 si participación real > 60; si no, participación real
 La carta enseña esa confianza como un donut azul pequeño, sin número. Cuatro de
 seis partidos ya llenan el donut, porque es más de 60%.
 
-Después de calcular la valoración 45-99 por distribución se aplica el ajuste:
+La confianza no resta puntos ni reduce el precio de mercado. Es orientativa y
+se necesita un 100% para entrar en el 7 ideal.
 
-```text
-valoración final = suelo(valoración − 10 × (100 − participación real) / 100)
-```
+El 7 ideal usa la valoración global y las estadísticas habituales de cada
+jugador. Conserva la formación 2-3-1, las posiciones admitidas, la selección por
+valor de mercado con desempate por valoración total y los colores especiales.
+No recalcula cartas a partir del mejor partido.
 
-Ejemplos:
-
-```text
-99 con 1 partido de 6  →  99 − 10 × 83,333% = 90
-77 con 2 partidos de 6 →  77 − 10 × 66,667% = 70
-```
-
-Esta valoración final es la que ve la aplicación y la que se usa para el valor
-de mercado.
+Los jugadores inactivos y los jugadores sin partidos puntuados, tengan o no un precio provisional, no
+entran en la población usada para calcular la media y desviación de la
+valoración. Los invitados activos con partidos puntuados sí cuentan. Al desactivar
+o reactivar un jugador se recalculan la media y la desviación; su historial se conserva.
+Los precios provisionales no alteran las valoraciones ni los precios de los demás.
 
 ### Estado de forma
 

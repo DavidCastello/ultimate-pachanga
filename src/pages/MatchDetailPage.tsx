@@ -79,7 +79,7 @@ import {
   formatVictories,
 } from '@/lib/formatting'
 import { isUpcomingMatch } from '@/lib/matchLifecycle'
-import { balanceTeams } from '@/lib/teamBalance'
+import { rebalanceTeams } from '@/lib/teamBalance'
 import type { MatchRow, TeamSide } from '@/types/domain'
 
 function toErrorMessage(error: unknown, fallback: string): string {
@@ -367,20 +367,22 @@ export function MatchDetailPage() {
   /**
    * Splits the convocatoria into two sides of equal market value.
    *
-   * The arithmetic is `balanceTeams` (src/lib/teamBalance.ts) and it is all that
+   * The arithmetic is `rebalanceTeams` (src/lib/teamBalance.ts) and it is all that
    * happens here: the result is written through the same `saveLineup` path a
    * drag would have used, and only for the players it actually moves.
    */
   const balance = useMutation({
     mutationFn: async () => {
-      const balanced = balanceTeams(
+      const balanced = rebalanceTeams(
         lineupEntries.map((entry) => ({
           playerId: entry.playerId,
           marketValueGbp: entry.player.marketValueGbp,
           isGoalkeeper: entry.player.preferredPosition === 'GK',
         })),
         match!.players_per_team as SquadSize,
+        lineupEntries,
       )
+      if (!balanced) return null
 
       const current = new Map(
         lineupEntries.map((entry) => [entry.playerId, entry]),
@@ -397,6 +399,12 @@ export function MatchDetailPage() {
       return balanced
     },
     onSuccess: async (balanced) => {
+      if (!balanced) {
+        toast.info(
+          'No se ha encontrado otro reparto equilibrado distinto. Se mantienen los equipos actuales.',
+        )
+        return
+      }
       await queryClient.invalidateQueries({
         queryKey: matchKeys.squad(matchId),
       })

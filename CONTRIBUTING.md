@@ -1,5 +1,38 @@
 # Contributing
 
+## Everyday workflow
+
+- Local checkout on this computer: `C:\Users\HP\Documents\ChatGPT\ultimate-pachanga`.
+- Repository: https://github.com/DavidCastello/ultimate-pachanga.
+- Create a branch from updated `main` for each task. Develop and test locally.
+- Open a PR into `main` with the changes and test results. Wait for passing CI and review.
+- **Merging = deploying.** Every push to `main` deploys the live frontend.
+  Do not push directly to main. Merge only when ready to release.
+- If a PR needs database migrations, test them locally and apply compatible
+  migrations to production before merging. Check the live app after deployment.
+- PR previews and cloud mode use the production database. Use local Supabase
+  for test writes; keep credentials and environment files out of commits.
+
+## Windows quick start
+
+Use Node 22.22+ and running Docker Desktop. In PowerShell, from the checkout:
+
+```powershell
+npm ci
+Copy-Item .env.example .env.local
+npm run db:start
+npm run db:status
+```
+
+Fill `.env.local` with the local Supabase URL and publishable key from status,
+then run `npm run dev` and open the URL it prints. Test the changed flows in the
+browser, including mobile layout where relevant. After a local database reset,
+run `docker restart supabase_kong_ultimate-pachanga` before signing in again.
+
+The local seed creates an administrator account:
+`dcastellotejera@gmail.com` / `pachanga`. On first login, select your player.
+These credentials are for the local database only.
+
 ## Getting set up
 
 See [Local setup](README.md#local-setup) in the README. You need Node 22.22+ and

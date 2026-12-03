@@ -3,14 +3,11 @@ import { screen } from '@testing-library/react'
 import { IdealSevenPage } from '@/pages/IdealSevenPage'
 import { renderWithProviders } from '@/test/render'
 import { buildPlayerCard, TEST_LEAGUE_ID, TEST_METRICS } from '@/test/factories'
-import type { BestPlayerScore } from '@/features/league/idealSeven'
-import type * as IdealSevenModule from '@/features/league/idealSeven'
 import type { PlayerCardData, PlayerPosition } from '@/types/domain'
 
 const useMembership = vi.hoisted(() => vi.fn())
 const useLeagueMetrics = vi.hoisted(() => vi.fn())
 const fetchPlayerCards = vi.hoisted(() => vi.fn())
-const fetchBestPlayerScores = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/league/useLeague', () => ({
   useMembership,
@@ -21,15 +18,6 @@ vi.mock('@/features/players/api', () => ({
   fetchPlayerCards,
   playerKeys: { cards: (leagueId: string) => ['players', 'cards', leagueId] },
 }))
-
-vi.mock('@/features/league/idealSeven', async (importOriginal) => {
-  const actual = await importOriginal<typeof IdealSevenModule>()
-
-  return {
-    ...actual,
-    fetchBestPlayerScores,
-  }
-})
 
 vi.mock('@/lib/supabase', () => ({
   getAvatarUrl: (path: string | null) =>
@@ -62,6 +50,7 @@ function player({
     preferredPosition: position,
     matchesPlayed: 6,
     weightedPerformanceScore: best / 4,
+    cardRating: best,
     marketValueGbp: best * 1_000_000,
     confidencePct: confidence,
     metricCardStats: { attack: best, defence, tactics: best, physical: best },
@@ -80,19 +69,12 @@ const PLAYERS = [
   player({ id: '99', position: 'ST', best: 99, confidence: 50 }),
 ]
 
-const BEST_SCORES: BestPlayerScore[] = PLAYERS.map((entry) => ({
-  playerId: entry.id,
-  bestFinalScore: Number(entry.id),
-  metricScores: { attack: 9, defence: 8, tactics: 7, physical: 6 },
-}))
-
 function renderPage(players = PLAYERS) {
   useMembership.mockReturnValue({
     data: { leagueId: TEST_LEAGUE_ID, role: 'member' },
   })
   useLeagueMetrics.mockReturnValue({ data: TEST_METRICS })
   fetchPlayerCards.mockResolvedValue(players)
-  fetchBestPlayerScores.mockResolvedValue(BEST_SCORES)
 
   return renderWithProviders(<IdealSevenPage />)
 }
@@ -102,7 +84,7 @@ describe('IdealSevenPage', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the ideal pitch, best-match stats and simple explanation', async () => {
+  it('renders the ideal pitch, global stats and simple explanation', async () => {
     renderPage()
 
     expect(
@@ -114,10 +96,8 @@ describe('IdealSevenPage', () => {
     )
     expect(await screen.findAllByTestId('ideal-seven-slot')).toHaveLength(7)
     expect(screen.getAllByTestId('player-card')).toHaveLength(14)
-    expect(screen.getAllByText('90').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('80').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('70').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('60').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('30').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/mejor partido/)).not.toBeInTheDocument()
     expect(screen.getAllByText(/100% de confianza/).length).toBeGreaterThan(0)
     expect(screen.getByText(/más valor de mercado/)).toBeInTheDocument()
     expect(screen.getByText('Quién opta')).toBeInTheDocument()

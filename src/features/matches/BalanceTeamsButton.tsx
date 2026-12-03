@@ -66,7 +66,7 @@ export function BalanceTeamsButton({
 
       <TooltipContent>
         {blockedReason ??
-          'Reparte a los convocados para que el valor de mercado de los dos equipos sea lo más parecido posible.'}
+          'Sortea equipos distintos a los actuales: diferencia máxima del reparto óptimo más un 5% del valor total.'}
       </TooltipContent>
     </Tooltip>
   )

@@ -20,7 +20,7 @@ describe('PlayerCard', () => {
     )
 
     expect(screen.getByText('96')).toBeInTheDocument()
-    expect(screen.getByText('David Castelló')).toBeInTheDocument()
+    expect(screen.getAllByText('David Castelló').length).toBeGreaterThan(0)
     expect(screen.getByText('CM')).toBeInTheDocument()
     expect(screen.getByText('£9,63 M')).toBeInTheDocument()
     expect(screen.getByLabelText('Confianza 100%')).toBeInTheDocument()
@@ -46,18 +46,24 @@ describe('PlayerCard', () => {
     )
 
     expect(screen.getByText('Cas')).toBeInTheDocument()
-    expect(screen.getByText('David Castelló')).toBeInTheDocument()
+    expect(screen.getAllByText('David Castelló').length).toBeGreaterThan(0)
   })
 
-  // The view falls back to the name when there is no nickname, so printing both
-  // would say it twice.
-  it('prints the name once when it is also the alias', () => {
-    renderWithProviders(
-      <PlayerCard player={buildPlayerCard()} metrics={TEST_METRICS} />,
-    )
+  // Keep both rows even when the full name is also the fallback nickname.
+  it.each([false, true])(
+    'prints both name rows without a nickname (compact=%s)',
+    (compact) => {
+      renderWithProviders(
+        <PlayerCard
+          player={buildPlayerCard()}
+          metrics={TEST_METRICS}
+          compact={compact}
+        />,
+      )
 
-    expect(screen.getAllByText('David Castelló')).toHaveLength(1)
-  })
+      expect(screen.getAllByText('David Castelló')).toHaveLength(2)
+    },
+  )
 
   it('shows a stat for every active metric', () => {
     renderWithProviders(
@@ -179,7 +185,7 @@ describe('PlayerCard', () => {
 
       expect(screen.getByText('96')).toBeInTheDocument()
       expect(screen.getByText('Cas')).toBeInTheDocument()
-      expect(screen.getByText('David Castelló')).toBeInTheDocument()
+      expect(screen.getAllByText('David Castelló').length).toBeGreaterThan(0)
       expect(screen.getByText('CM')).toBeInTheDocument()
       expect(screen.getByText('DC')).toBeInTheDocument()
       expect(screen.getByLabelText('Confianza 100%')).toBeInTheDocument()

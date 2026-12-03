@@ -7,7 +7,7 @@
 -- ============================================================================
 
 begin;
-select plan(20);
+select plan(23);
 
 -- Cleared so the new-user trigger makes this account an administrator
 -- regardless of who already exists in this database.
@@ -27,8 +27,8 @@ values (
 --   defence: previous 7, 8, 6 -> previous average 7.0; latest 9  -> 8.0
 --   rating score = weighted(final_score / 20 * 10) = 4.125
 --   base rating = one standard deviation above the league = 90
---   confidence adjustment = 4 of 6 recent league matches -> final rating 86
---   market value = 86 x 1,000,000 = 86,000,000
+--   confidence is informational: 4 of 6 recent matches -> rating stays 90
+--   market value = 90 x 1,000,000 = 90,000,000
 --
 -- Note this differs from the career average of 7.625, and includes any points
 -- already stored in final_score.
@@ -143,7 +143,7 @@ select is(
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-000000000001'),
-  86000000.00::numeric,
+  90000000.00::numeric,
   'market value is the card rating times the league constant'
 );
 
@@ -154,23 +154,23 @@ select is(
 select is(
   (select card_rating from public.player_market_values
    where player_id = '77777777-7777-4777-8777-000000000001'),
-  86,
-  'a player one standard deviation above the league is adjusted by confidence'
+  90,
+  'a player one standard deviation above the league keeps its rating regardless of confidence'
 );
 
 select is(
   (select card_rating from public.player_market_values
    where player_id = '77777777-7777-4777-8777-000000000002'),
-  45,
-  'and one standard deviation below is also adjusted by confidence'
+  54,
+  'and one standard deviation below is not penalised for low confidence'
 );
 
 -- Nobody to compare against yet, so the centre is the only honest answer.
 select is(
   (select card_rating from public.player_market_values
    where player_id = '77777777-7777-4777-8777-000000000003'),
-  62,
-  'a player who has never been scored sits at the centre before confidence'
+  72,
+  'a player who has never been scored sits at the centre without a confidence penalty'
 );
 
 select is(
@@ -208,7 +208,7 @@ select is(
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-000000000002'),
-  45000000.00::numeric,
+  54000000.00::numeric,
   'with one match the market value is the rating times the constant'
 );
 
@@ -271,5 +271,26 @@ select is(
   'player_cards exposes per-metric card stats from the weighted metric score'
 );
 
+-- Missing three newer matches lowers confidence, but changes neither rating nor price.
+insert into public.matches (league_id, title, location, played_at,
+  home_team_name, away_team_name, status, results_imported_at)
+select '66666666-6666-4666-8666-000000000001', 'Absent ' || n, 'Sitio',
+  now() + n * interval '1 day', 'A', 'B', 'scored', now()
+from generate_series(1, 3) n;
+select is(
+  (select confidence_pct from public.player_market_values where player_id = '77777777-7777-4777-8777-000000000001'),
+  50::numeric,
+  'confidence drops when the player misses newer matches'
+);
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-000000000001'),
+  90,
+  'lower confidence does not reduce the global rating'
+);
+select is(
+  (select market_value_gbp from public.player_market_values where player_id = '77777777-7777-4777-8777-000000000001'),
+  90000000::numeric,
+  'lower confidence does not reduce the market value'
+);
 select * from finish();
 rollback;

@@ -1,15 +1,4 @@
-import { supabase } from '@/lib/supabase'
-import {
-  calculateMean,
-  calculateMatchRatingScore,
-  calculateSpread,
-  toCardRating,
-} from '@/lib/scoring'
-import type {
-  LeagueMetricRow,
-  PlayerCardData,
-  PlayerPosition,
-} from '@/types/domain'
+import type { PlayerCardData, PlayerPosition } from '@/types/domain'
 
 const DEFENCE_METRIC_CODE = 'defence'
 const MVP_ATTRIBUTE_CODE = 'mvp'
@@ -30,18 +19,10 @@ const ATTACK_POSITIONS = new Set<PlayerPosition>(['LW', 'RW', 'ST', 'CAM'])
 export type IdealSevenLine = 'gk' | 'back' | 'middle' | 'attack'
 export type IdealSevenCardStyle = 'blue' | 'black' | 'silver' | 'purple'
 
-export interface BestPlayerScore {
-  playerId: string
-  bestFinalScore: number
-  metricScores: Record<string, number>
-}
-
 export interface IdealSevenPlayer {
   player: PlayerCardData
   line: IdealSevenLine
   displayRating: number
-  bestFinalScore: number
-  bestMetricCardStats: Record<string, number>
   cardStyle: IdealSevenCardStyle
 }
 
@@ -57,8 +38,6 @@ export interface IdealSevenLineup {
 interface Candidate {
   player: PlayerCardData
   displayRating: number
-  bestFinalScore: number
-  bestMetricCardStats: Record<string, number>
 }
 
 interface GroupedSelection {
@@ -70,89 +49,20 @@ interface GroupedSelection {
   totalMarketValueGbp: number
 }
 
-export async function fetchBestPlayerScores(
-  playerIds: readonly string[],
-): Promise<BestPlayerScore[]> {
-  if (playerIds.length === 0) return []
-
-  const { data, error } = await supabase
-    .from('player_match_scores')
-    .select('player_id, final_score, metric_scores, matches!inner(status)')
-    .in('player_id', [...playerIds])
-    .eq('matches.status', 'scored')
-
-  if (error) throw error
-
-  const bestByPlayerId = new Map<
-    string,
-    { bestFinalScore: number; metricScores: Record<string, number> }
-  >()
-  for (const row of data) {
-    if (!row.player_id || !Number.isFinite(row.final_score)) continue
-    const existing = bestByPlayerId.get(row.player_id)
-    if (existing && existing.bestFinalScore >= row.final_score) continue
-
-    bestByPlayerId.set(row.player_id, {
-      bestFinalScore: row.final_score,
-      metricScores: toNumberRecord(row.metric_scores),
-    })
-  }
-
-  return [...bestByPlayerId.entries()].map(([playerId, best]) => ({
-    playerId,
-    ...best,
-  }))
-}
-
 export function buildIdealSevenLineup({
   players,
-  metrics,
-  bestScores,
 }: {
   players: readonly PlayerCardData[]
-  metrics: readonly LeagueMetricRow[]
-  bestScores: readonly BestPlayerScore[]
 }): IdealSevenLineup | null {
-  const metricCapacity = metrics.reduce(
-    (total, metric) => total + metric.maximum_score,
-    0,
-  )
-  if (metricCapacity <= 0) return null
-
-  const eligiblePlayers = players.filter(
-    (player) =>
-      player.isActive &&
-      !player.isGuest &&
-      player.matchesPlayed > 0 &&
-      player.confidencePct === 100,
-  )
-  const bestScoreByPlayerId = new Map(
-    bestScores.map((score) => [score.playerId, score]),
-  )
-  const distribution = eligiblePlayers
-    .map((player) => player.weightedPerformanceScore)
-    .filter((score) => Number.isFinite(score))
-  const leagueMean = calculateMean(distribution)
-  const leagueSpread = calculateSpread(distribution)
-
-  const candidates = eligiblePlayers
-    .map((player): Candidate | null => {
-      const bestScore = bestScoreByPlayerId.get(player.id)
-      if (!bestScore) return null
-
-      const matchRatingScore = calculateMatchRatingScore(
-        bestScore.bestFinalScore,
-        metricCapacity,
-      )
-
-      return {
-        player,
-        bestFinalScore: bestScore.bestFinalScore,
-        bestMetricCardStats: toCardStats(bestScore.metricScores),
-        displayRating: toCardRating(matchRatingScore, leagueMean, leagueSpread),
-      }
-    })
-    .filter((candidate): candidate is Candidate => candidate !== null)
+  const candidates: Candidate[] = players
+    .filter(
+      (player) =>
+        player.isActive &&
+        !player.isGuest &&
+        player.matchesPlayed > 0 &&
+        player.confidencePct === 100,
+    )
+    .map((player) => ({ player, displayRating: player.cardRating }))
 
   const goalkeepers = candidates.filter(isGoalkeeperCandidate)
   const backs = candidates.filter((candidate) =>
@@ -383,25 +293,4 @@ function compareNumberTuples(
     if (diff !== 0) return diff
   }
   return 0
-}
-
-function toNumberRecord(value: unknown): Record<string, number> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return {}
-  }
-
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
-      .map(([key, raw]) => [key, Number(raw)] as const)
-      .filter(([, parsed]) => Number.isFinite(parsed)),
-  )
-}
-
-function toCardStats(scores: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(scores).map(([key, score]) => [
-      key,
-      Math.min(99, Math.max(0, Math.round(score * 10))),
-    ]),
-  )
 }

@@ -8,10 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { fetchPlayerCards, playerKeys } from '@/features/players/api'
-import {
-  buildIdealSevenLineup,
-  fetchBestPlayerScores,
-} from '@/features/league/idealSeven'
+import { buildIdealSevenLineup } from '@/features/league/idealSeven'
 import { IdealSevenPitch } from '@/features/league/IdealSevenPitch'
 import { useLeagueMetrics, useMembership } from '@/features/league/useLeague'
 import { cn } from '@/lib/utils'
@@ -86,52 +83,12 @@ export function IdealSevenPage() {
     queryFn: () => fetchPlayerCards(membership!.leagueId),
   })
 
-  const eligiblePlayers = useMemo(
-    () =>
-      (players ?? []).filter(
-        (player) =>
-          player.isActive &&
-          !player.isGuest &&
-          player.matchesPlayed > 0 &&
-          player.confidencePct === 100,
-      ),
+  const lineup = useMemo(
+    () => buildIdealSevenLineup({ players: players ?? [] }),
     [players],
   )
-  const eligiblePlayerIds = useMemo(
-    () => eligiblePlayers.map((player) => player.id),
-    [eligiblePlayers],
-  )
-
-  const {
-    data: bestScores = [],
-    isPending: areBestScoresPending,
-    error: bestScoresError,
-    refetch: refetchBestScores,
-  } = useQuery({
-    queryKey: [
-      'league',
-      'ideal-seven',
-      'best-scores',
-      membership?.leagueId,
-      eligiblePlayerIds.join('|'),
-    ],
-    enabled: eligiblePlayerIds.length > 0,
-    queryFn: () => fetchBestPlayerScores(eligiblePlayerIds),
-  })
-
-  const lineup = useMemo(
-    () =>
-      buildIdealSevenLineup({
-        players: players ?? [],
-        metrics,
-        bestScores,
-      }),
-    [players, metrics, bestScores],
-  )
-
-  const isPending =
-    arePlayersPending || (eligiblePlayerIds.length > 0 && areBestScoresPending)
-  const error = playersError ?? bestScoresError
+  const isPending = arePlayersPending
+  const error = playersError
 
   return (
     <div className="flex flex-col gap-5">
@@ -157,7 +114,6 @@ export function IdealSevenPage() {
           error={error}
           onRetry={() => {
             void refetchPlayers()
-            void refetchBestScores()
           }}
         />
       ) : !lineup ? (
@@ -190,8 +146,8 @@ export function IdealSevenPage() {
                 valoración total.
               </p>
               <p>
-                La nota y los stats de ataque, defensa, táctica y físico salen
-                del mejor partido de cada jugador. Es solo para este 7 ideal.
+                La valoración global y las estadísticas son las mismas que en la
+                carta habitual de cada jugador.
               </p>
               <p>
                 Nada de esto cambia sus puntuaciones oficiales ni su valor real

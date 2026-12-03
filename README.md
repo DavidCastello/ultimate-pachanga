@@ -420,19 +420,21 @@ Who is coming is settled before anything else, and everyone can take part:
 
 ### Equilibrar equipos
 
-One press splits the convocatoria into two sides whose **total market value is as
-close as possible**, then lays both out on their pitches: goalkeepers in goal,
-the rest most expensive first, and whoever does not fit on the bench.
+Each press samples a new balanced partition, excluding the existing groups
+and their home/away mirror. The squads stay the same size (the odd player goes
+home); bench players count towards their team's total value. Goalkeepers go
+in goal, with the most valuable outfielders placed first.
 
-The formula lives in **`src/lib/teamBalance.ts`** — in the browser, deliberately,
-unlike every scoring formula in this codebase. A team split is a suggestion
-rather than a fact: any partition is a legal line-up, so there is nothing for the
-database to validate, and the result is written through the same `saveLineup`
-path a drag uses. What it minimises is the absolute gap between the two totals
-with the squads the same size, bench included, searched exhaustively by
-branch-and-bound over descending values — the optimum, not a greedy
-approximation, and covered against a brute-force reference in
-`teamBalance.test.ts`.
+The browser first finds the minimum market-value gap, then samples alternatives
+whose gap is no more than that optimum plus **5% of the whole squad's value**.
+This allows different teammates without sacrificing balance for unrestricted
+randomness. If no qualifying alternative is found — for example, two players,
+or a unique balanced partition — the button explains this and leaves the teams
+unchanged. The search has a node budget for unusually large squads.
+
+The algorithm lives in **`src/lib/teamBalance.ts`**, and writes through the same
+`saveLineup` path as dragging players. PostgreSQL still owns the market values;
+the split is a suggestion, not a scoring rule.
 
 The values themselves are the database's: `player_cards.market_value_gbp` from
 `public.player_market_values`. A debutant is not worth zero there — the view
