@@ -212,7 +212,7 @@ export function AdminSettingsPage() {
               <VisualStep
                 index="2"
                 title="Valoración 0-99"
-                body="Usa la puntuación final de todos los partidos: Estadísticas + Victorias + Atributos. 50% puntuaciones históricas, 50% último partido. Se aplica la distribución de Gauss solo entre jugadores con partidos puntuados. Los precios provisionales no cuentan."
+                body="Usa la puntuación final de todos los partidos: Estadísticas + Victorias + Atributos. 50% puntuaciones históricas, 50% último partido. Se aplica la distribución de Gauss solo entre jugadores activos con partidos puntuados, incluidos los invitados. Los inactivos y los precios provisionales no cuentan."
               />
               <VisualStep
                 index="3"

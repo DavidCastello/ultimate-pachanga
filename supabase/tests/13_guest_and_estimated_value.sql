@@ -12,7 +12,7 @@
 -- ============================================================================
 
 begin;
-select plan(16);
+select plan(22);
 
 delete from public.league_members;
 
@@ -217,6 +217,46 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
+-- Inactive players no longer define the rating and market-value distribution.
+update public.players set is_active = false
+where id = '77777777-7777-4777-8777-00000000000d';
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  90,
+  'deactivating the high-scoring guest leaves only active scores in the distribution'
+);
+select is(
+  (select market_value_gbp from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  90000000::numeric,
+  'market value follows the active-only rating population'
+);
+select is(
+  (select matches_played from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000d'),
+  1,
+  'inactive player history remains available'
+);
+update public.players set is_active = false
+where id = '77777777-7777-4777-8777-00000000000b';
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  72,
+  'a single active scored player uses the centre even with inactive scored peers'
+);
+update public.players set is_active = true
+where id = '77777777-7777-4777-8777-00000000000d';
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  54,
+  'reactivating a guest includes their score again'
+);
+update public.players set is_active = true
+where id = '77777777-7777-4777-8777-00000000000b';
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  72,
+  'reactivating the remaining player restores the original distribution'
+);
+
 -- Both reach the card the application reads
 -- ---------------------------------------------------------------------------
 

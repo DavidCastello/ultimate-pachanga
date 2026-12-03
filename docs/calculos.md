@@ -227,9 +227,11 @@ jugador. Conserva la formación 2-3-1, las posiciones admitidas, la selección p
 valor de mercado con desempate por valoración total y los colores especiales.
 No recalcula cartas a partir del mejor partido.
 
-Los jugadores sin partidos puntuados, tengan o no un precio provisional, no
+Los jugadores inactivos y los jugadores sin partidos puntuados, tengan o no un precio provisional, no
 entran en la población usada para calcular la media y desviación de la
-valoración. Sus precios no alteran las valoraciones ni los precios de los demás.
+valoración. Los invitados activos con partidos puntuados sí cuentan. Al desactivar
+o reactivar un jugador se recalculan la media y la desviación; su historial se conserva.
+Los precios provisionales no alteran las valoraciones ni los precios de los demás.
 
 ### Estado de forma
 
