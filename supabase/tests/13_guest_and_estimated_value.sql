@@ -202,8 +202,8 @@ values (
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000d'),
-  85000000.00::numeric,
-  'a guest is valued like anybody else'
+  94000000.00::numeric,
+  'a guest is valued like anybody else, without a confidence penalty'
 );
 
 -- Weighted rating scores are now 3.0, 1.0 and 5.0: mean 3.0, population spread
