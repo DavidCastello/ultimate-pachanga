@@ -29,6 +29,10 @@ then run `npm run dev` and open the URL it prints. Test the changed flows in the
 browser, including mobile layout where relevant. After a local database reset,
 run `docker restart supabase_kong_ultimate-pachanga` before signing in again.
 
+The local seed creates an administrator account:
+`dcastellotejera@gmail.com` / `pachanga`. On first login, select your player.
+These credentials are for the local database only.
+
 ## Getting set up
 
 See [Local setup](README.md#local-setup) in the README. You need Node 22.22+ and

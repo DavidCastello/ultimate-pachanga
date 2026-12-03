@@ -193,8 +193,8 @@ function sumValues(members: readonly BalanceCandidate[]): number {
  * Two teams of near-identical market value, each laid out on its pitch.
  *
  * Deterministic: equal-value players are ordered by id, so the same
- * convocatoria always produces the same teams and pressing the button twice
- * changes nothing.
+ * convocatoria always produces the same reference optimum. The UI uses
+ * rebalanceTeams to sample different teams near that optimum.
  */
 export function balanceTeams(
   candidates: readonly BalanceCandidate[],
@@ -215,6 +215,14 @@ export function balanceTeams(
     homeCapacity,
   )
 
+  return assembleTeams(roster, split, squadSize)
+}
+
+function assembleTeams(
+  roster: readonly BalanceCandidate[],
+  split: readonly boolean[],
+  squadSize: SquadSize,
+): BalancedTeams {
   const home = roster.filter((_, index) => split[index])
   const away = roster.filter((_, index) => !split[index])
 
@@ -230,4 +238,95 @@ export function balanceTeams(
     awayValue,
     difference: Math.abs(homeValue - awayValue),
   }
+}
+
+/** Maximum extra gap over the optimum, as a fraction of the whole squad value. */
+export const BALANCE_VARIATION_MARGIN = 0.05
+
+/**
+ * Sample a balanced partition different from the current teams. Merely swapping
+ * home and away is not a new partition. Reservoir sampling gives each qualifying
+ * partition visited the same chance without storing thousands of lineups.
+ * The node budget bounds work for unusually large squads; the optimum is a
+ * fallback when it differs from the current partition. Null means no acceptable
+ * alternative was found, so callers must leave the lineup unchanged.
+ */
+export function rebalanceTeams(
+  candidates: readonly BalanceCandidate[],
+  squadSize: SquadSize,
+  current: readonly Pick<TeamAssignment, 'playerId' | 'teamSide'>[],
+  random: () => number = Math.random,
+): BalancedTeams | null {
+  if (candidates.length < 2) return null
+  const roster = [...candidates].sort(
+    (a, b) =>
+      b.marketValueGbp - a.marketValueGbp ||
+      a.playerId.localeCompare(b.playerId),
+  )
+  const optimum = balanceTeams(roster, squadSize)
+  const currentSides = new Map(
+    current.map((entry) => [entry.playerId, entry.teamSide]),
+  )
+  const optimumSides = new Map(
+    optimum.assignments.map((entry) => [entry.playerId, entry.teamSide]),
+  )
+  const optimalSplit = roster.map(
+    (player) => optimumSides.get(player.playerId) === 'home',
+  )
+  const isDifferent = (split: readonly boolean[]) => {
+    const same = roster.every(
+      (player, index) =>
+        currentSides.get(player.playerId) === (split[index] ? 'home' : 'away'),
+    )
+    const reversed = roster.every(
+      (player, index) =>
+        currentSides.get(player.playerId) === (split[index] ? 'away' : 'home'),
+    )
+    return !same && !reversed
+  }
+  let chosen: boolean[] | null = isDifferent(optimalSplit) ? optimalSplit : null
+  const maxGap =
+    optimum.difference + sumValues(roster) * BALANCE_VARIATION_MARGIN
+  const homeCapacity = Math.ceil(roster.length / 2)
+  const suffix = new Array<number>(roster.length + 1).fill(0)
+  for (let i = roster.length - 1; i >= 0; i--)
+    suffix[i] = suffix[i + 1] + roster[i].marketValueGbp
+  const split = new Array<boolean>(roster.length).fill(false)
+  let visited = 0
+  let alternatives = 0
+
+  function explore(index: number, homeCount: number, gap: number): void {
+    if (visited++ >= SEARCH_NODE_BUDGET) return
+    if (Math.abs(gap) - suffix[index] > maxGap) return
+    if (index === roster.length) {
+      if (Math.abs(gap) <= maxGap && isDifferent(split)) {
+        alternatives++
+        if (random() < 1 / alternatives) chosen = split.slice()
+      }
+      return
+    }
+    // Equal-sized teams have a mirrored partition. Count each only once.
+    const sides =
+      index === 0 && roster.length % 2 === 0
+        ? [true]
+        : random() < 0.5
+          ? [true, false]
+          : [false, true]
+    for (const home of sides) {
+      if (
+        home
+          ? homeCount >= homeCapacity
+          : index - homeCount >= roster.length - homeCapacity
+      )
+        continue
+      split[index] = home
+      explore(
+        index + 1,
+        homeCount + Number(home),
+        gap + (home ? 1 : -1) * roster[index].marketValueGbp,
+      )
+    }
+  }
+  explore(0, 0, 0)
+  return chosen ? assembleTeams(roster, chosen, squadSize) : null
 }

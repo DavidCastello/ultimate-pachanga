@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { balanceTeams, type BalanceCandidate } from '@/lib/teamBalance'
+import {
+  balanceTeams,
+  rebalanceTeams,
+  BALANCE_VARIATION_MARGIN,
+  type BalanceCandidate,
+} from '@/lib/teamBalance'
 import { DEFAULT_SQUAD_SIZE, type SquadSize } from '@/lib/formations'
 
 /**
@@ -275,5 +280,140 @@ describe('balanceTeams', () => {
       awayValue: 0,
       difference: 0,
     })
+  })
+})
+
+function seededRandom(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+}
+
+function partition(result: ReturnType<typeof balance>): string {
+  return ['home', 'away']
+    .map((side) =>
+      result.assignments
+        .filter((entry) => entry.teamSide === side)
+        .map((entry) => entry.playerId)
+        .sort()
+        .join(','),
+    )
+    .sort()
+    .join('|')
+}
+
+describe('rebalanceTeams', () => {
+  it('changes teammates on every click, not just team labels or pitch positions', () => {
+    const players = roster(14)
+    const rng = seededRandom(42)
+    let previous = balance(players)
+    const seen = new Set([partition(previous)])
+    const optimum = previous.difference
+    const margin =
+      players.reduce((sum, p) => sum + p.marketValueGbp, 0) *
+      BALANCE_VARIATION_MARGIN
+    for (let click = 0; click < 30; click++) {
+      const next = rebalanceTeams(players, 7, previous.assignments, rng)!
+      expect(next).not.toBeNull()
+      expect(partition(next)).not.toBe(partition(previous))
+      expect(next.difference).toBeLessThanOrEqual(optimum + margin)
+      expect(new Set(next.assignments.map((p) => p.playerId)).size).toBe(14)
+      for (const side of ['home', 'away']) {
+        expect(
+          next.assignments.filter((p) => p.teamSide === side),
+        ).toHaveLength(7)
+      }
+      seen.add(partition(next))
+      previous = next
+    }
+    expect(seen.size).toBeGreaterThan(10)
+  })
+
+  it('samples different equally balanced teams with different random seeds', () => {
+    const players = Array.from({ length: 8 }, (_, i) =>
+      candidate(String(i), 100),
+    )
+    const current = balance(players)
+    const results = new Set(
+      Array.from({ length: 12 }, (_, seed) => {
+        const next = rebalanceTeams(
+          players,
+          5,
+          current.assignments,
+          seededRandom(seed),
+        )!
+        expect(next.difference).toBe(0)
+        return partition(next)
+      }),
+    )
+    expect(results.size).toBeGreaterThan(3)
+  })
+
+  it('does not replace a unique balanced partition with a much worse one', () => {
+    const players = [100, 90, 10, 1].map((value, i) =>
+      candidate(String(i), value),
+    )
+    const current = balance(players)
+    expect(current.difference).toBe(1)
+    expect(
+      rebalanceTeams(players, 5, current.assignments, seededRandom(1)),
+    ).toBeNull()
+  })
+
+  it('recognises the existing partition even when its home and away labels are reversed', () => {
+    const players = [100, 90, 10, 1].map((value, i) =>
+      candidate(String(i), value),
+    )
+    const current = balance(players).assignments.map((p) => ({
+      ...p,
+      teamSide: p.teamSide === 'home' ? ('away' as const) : ('home' as const),
+    }))
+    expect(rebalanceTeams(players, 5, current, seededRandom(1))).toBeNull()
+  })
+
+  it('can assign an unassigned squad and improve an unbalanced current lineup', () => {
+    const players = [100, 90, 10, 1].map((value, i) =>
+      candidate(String(i), value),
+    )
+    const current = players.map((p) => ({
+      playerId: p.playerId,
+      teamSide: 'unassigned' as const,
+    }))
+    expect(
+      rebalanceTeams(players, 5, current, seededRandom(1))?.difference,
+    ).toBe(1)
+    const unbalanced = players.map((p, i) => ({
+      playerId: p.playerId,
+      teamSide: i < 2 ? ('home' as const) : ('away' as const),
+    }))
+    expect(
+      rebalanceTeams(players, 5, unbalanced, seededRandom(1))?.difference,
+    ).toBe(1)
+  })
+
+  it('handles odd squads and benches while maintaining the balance bound', () => {
+    const players = roster(17)
+    const current = balance(players, 5)
+    const next = rebalanceTeams(
+      players,
+      5,
+      current.assignments,
+      seededRandom(10),
+    )!
+    expect(next.assignments.filter((p) => p.teamSide === 'home')).toHaveLength(
+      9,
+    )
+    expect(next.assignments.filter((p) => p.pitchSlot === null)).toHaveLength(7)
+    expect(partition(next)).not.toBe(partition(current))
+    expect(next.difference).toBeLessThanOrEqual(
+      current.difference + 153_000_000 * BALANCE_VARIATION_MARGIN,
+    )
+  })
+
+  it('does not invent a different partition for two players or an empty squad', () => {
+    const players = roster(2)
+    expect(rebalanceTeams(players, 5, balance(players).assignments)).toBeNull()
+    expect(rebalanceTeams([], 5, [])).toBeNull()
   })
 })
