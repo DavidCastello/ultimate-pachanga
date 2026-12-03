@@ -137,10 +137,6 @@ interface PlayerCardProps {
   linkTo?: string
   /** The smaller card used on the pitch. */
   compact?: boolean
-  /** Presentation-only rating, used by special views without changing player data. */
-  ratingOverride?: number
-  /** Presentation-only stats, used by special views without changing player data. */
-  metricCardStatsOverride?: Record<string, number>
   /** Presentation-only face colour, used by special views. */
   faceOverride?: CardFace
   className?: string
@@ -151,8 +147,6 @@ export function PlayerCard({
   metrics,
   linkTo,
   compact,
-  ratingOverride,
-  metricCardStatsOverride,
   faceOverride,
   className,
 }: PlayerCardProps) {
@@ -193,7 +187,7 @@ export function PlayerCard({
           face={face}
           avatarUrl={avatarUrl}
           initials={initials}
-          rating={ratingOverride ?? player.cardRating}
+          rating={player.cardRating}
         />
       ) : (
         <FullFace
@@ -202,8 +196,8 @@ export function PlayerCard({
           face={face}
           avatarUrl={avatarUrl}
           initials={initials}
-          rating={ratingOverride ?? player.cardRating}
-          metricCardStats={metricCardStatsOverride ?? player.metricCardStats}
+          rating={player.cardRating}
+          metricCardStats={player.metricCardStats}
         />
       )}
     </article>
@@ -297,7 +291,7 @@ function CompactFace({ player, face, avatarUrl, initials, rating }: FaceProps) {
         </h3>
         {/* Only when the alias is not already the name, which is the case for
             every player who never chose one. */}
-        {fullName && fullName !== player.displayName ? (
+        {fullName ? (
           <p
             className={cn('truncate opacity-70', COMPACT_SIZES.fullName)}
             title={fullName}
@@ -359,7 +353,7 @@ function FullFace({
         <h3 className="truncate text-sm font-bold" title={player.displayName}>
           {player.displayName}
         </h3>
-        {fullName && fullName !== player.displayName ? (
+        {fullName ? (
           <p className="truncate text-[0.6875rem] opacity-70" title={fullName}>
             {fullName}
           </p>

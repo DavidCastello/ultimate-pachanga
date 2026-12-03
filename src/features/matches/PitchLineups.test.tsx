@@ -522,3 +522,45 @@ describe('PitchLineups', () => {
     })
   })
 })
+
+describe('team metric averages', () => {
+  it('averages only occupied slots, omits missing scores and updates after swapping', async () => {
+    const user = userEvent.setup()
+    const home = entry('h', 'Local', 'home', 0)
+    const other = entry('o', 'Otro', 'home', 1)
+    const away = entry('a', 'Visitante', 'away', 0)
+    const bench = entry('b', 'Suplente', 'home', null)
+    home.player.metricCardStats = {
+      attack: 60,
+      defence: 0,
+      tactics: 80,
+      physical: 90,
+    }
+    other.player.metricCardStats = { attack: 80 }
+    away.player.metricCardStats = { attack: 20, defence: 40 }
+    bench.player.metricCardStats = { attack: 99 }
+    renderLineups({ entries: [home, other, away, bench] })
+    const local = screen.getByTestId('team-metrics-home')
+    expect(within(local).getByText('70')).toBeInTheDocument()
+    expect(within(local).getByText('0')).toBeInTheDocument()
+    expect(within(local).getByText('80')).toBeInTheDocument()
+    expect(within(local).getByText('90')).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('team-metrics-away')).getAllByText('—'),
+    ).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: /Local, / }))
+    await user.click(screen.getByRole('button', { name: /Visitante, / }))
+    expect(within(local).getByText('50')).toBeInTheDocument()
+    expect(within(local).getByText('40')).toBeInTheDocument()
+  })
+
+  it('shows no average for an empty side', () => {
+    renderLineups({ entries: [] })
+    expect(
+      within(screen.getByTestId('team-metrics-home')).getAllByText('—'),
+    ).toHaveLength(4)
+    expect(
+      within(screen.getByTestId('team-metrics-away')).getAllByText('—'),
+    ).toHaveLength(4)
+  })
+})

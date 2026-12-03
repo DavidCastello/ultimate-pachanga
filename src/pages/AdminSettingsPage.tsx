@@ -212,12 +212,12 @@ export function AdminSettingsPage() {
               <VisualStep
                 index="2"
                 title="Valoración 0-99"
-                body="Usa la puntuación final de todos los partidos: Estadísticas + Victorias + Atributos. 50% puntuaciones históricas, 50% último partido. Se aplica la distribución de Gauss comparando todos los jugadores entre sí."
+                body="Usa la puntuación final de todos los partidos: Estadísticas + Victorias + Atributos. 50% puntuaciones históricas, 50% último partido. Se aplica la distribución de Gauss solo entre jugadores con partidos puntuados. Los precios provisionales no cuentan."
               />
               <VisualStep
                 index="3"
                 title="Confianza"
-                body="Se tiene en cuenta el % de asistencia en los últimos partidos. Confianzas de menos del 100% penalizan la valoración 0-99."
+                body="Indica la asistencia a los últimos 6 partidos. No resta puntos ni valor de mercado. Se necesita un 100% para entrar en el 7 ideal."
                 note="1"
               />
               <VisualStep
@@ -228,7 +228,7 @@ export function AdminSettingsPage() {
               <VisualStep
                 index="5"
                 title="Mercado"
-                body={`Valor final del jugador. Se aplica la constante de mercado a la valoración final del jugador teniendo en cuenta la confianza. Con ${formatMarketValueExact(
+                body={`Valor final del jugador. Se aplica la constante de mercado a la valoración final del jugador sin penalización por confianza. Con ${formatMarketValueExact(
                   league.market_constant_gbp,
                 )}, una valoración 82 vale ${formatMarketValueExact(
                   league.market_constant_gbp * 82,
@@ -282,9 +282,8 @@ export function AdminSettingsPage() {
           </div>
 
           <p>
-            <sup>1</sup> El ajuste de confianza se aplica después de la
-            distribución: 99 con 1 partido de los últimos 6 baja a 90; 77 con 2
-            partidos baja a 70.
+            <sup>1</sup> La confianza es orientativa: no resta valoración ni
+            valor de mercado. Se necesita un 100% para entrar en el 7 ideal.
           </p>
         </CardContent>
       </Card>

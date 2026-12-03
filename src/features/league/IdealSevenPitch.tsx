@@ -55,7 +55,11 @@ export function IdealSevenPitch({ lineup, metrics }: IdealSevenPitchProps) {
         <div className="flex flex-wrap gap-3 text-sm">
           <span>
             Media{' '}
-            <span className="numeric font-bold">{lineup.totalRating}</span>
+            <span className="numeric font-bold">
+              {(lineup.totalRating / selected.length).toLocaleString('es', {
+                maximumFractionDigits: 1,
+              })}
+            </span>
           </span>
           <span>
             Valor <MarketValue value={lineup.totalMarketValueGbp} />
@@ -95,7 +99,6 @@ export function IdealSevenPitch({ lineup, metrics }: IdealSevenPitchProps) {
                 metrics={metrics}
                 compact
                 linkTo={`/players/${entry.player.id}`}
-                ratingOverride={entry.displayRating}
                 faceOverride={CARD_FACE[entry.cardStyle]}
               />
               <span className="sr-only">
@@ -113,8 +116,6 @@ export function IdealSevenPitch({ lineup, metrics }: IdealSevenPitchProps) {
             player={entry.player}
             metrics={metrics}
             linkTo={`/players/${entry.player.id}`}
-            ratingOverride={entry.displayRating}
-            metricCardStatsOverride={entry.bestMetricCardStats}
             faceOverride={CARD_FACE[entry.cardStyle]}
           />
         ))}

@@ -14,6 +14,7 @@ import { PlayerCard } from '@/components/PlayerCard'
 import { TeamPitch, type PitchAssignment } from '@/features/matches/TeamPitch'
 import { useSlotSwapping } from '@/features/matches/useSlotSwapping'
 import { cn } from '@/lib/utils'
+import { calculateMean } from '@/lib/scoring'
 import {
   formationsFor,
   getPitchSlots,
@@ -370,6 +371,43 @@ export function PitchLineups({
                     {formation}
                   </Badge>
                 )}
+              </div>
+
+              <div
+                className="rounded-md border p-2 text-xs"
+                data-testid={'team-metrics-' + side}
+              >
+                <p className="mb-1 text-muted-foreground">
+                  Medias actuales del equipo · 0–99
+                </p>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                  {metrics.map((metric) => {
+                    const values = assignmentsFor(side).flatMap(
+                      ({ player }) => {
+                        const value = player?.metricCardStats[metric.code]
+                        return value !== undefined && Number.isFinite(value)
+                          ? [value]
+                          : []
+                      },
+                    )
+                    const average = calculateMean(values)
+                    return (
+                      <div
+                        key={metric.code}
+                        className="flex justify-between gap-1"
+                      >
+                        <dt>{metric.label}</dt>
+                        <dd className="numeric font-semibold">
+                          {average === null
+                            ? '—'
+                            : average.toLocaleString('es', {
+                                maximumFractionDigits: 1,
+                              })}
+                        </dd>
+                      </div>
+                    )
+                  })}
+                </dl>
               </div>
 
               <TeamPitch

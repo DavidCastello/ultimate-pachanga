@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  buildIdealSevenLineup,
-  type BestPlayerScore,
-} from '@/features/league/idealSeven'
-import { buildMetric, buildPlayerCard, TEST_METRICS } from '@/test/factories'
+import { buildIdealSevenLineup } from '@/features/league/idealSeven'
+import { buildPlayerCard } from '@/test/factories'
 import type { PlayerCardData, PlayerPosition } from '@/types/domain'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -34,6 +31,7 @@ function player({
     preferredPosition: position,
     matchesPlayed: 3,
     weightedPerformanceScore: best / 4,
+    cardRating: best,
     marketValueGbp: value,
     confidencePct: confidence,
     metricCardStats: { attack: best, defence, tactics: best, physical: best },
@@ -41,20 +39,8 @@ function player({
   })
 }
 
-function bestScores(players: readonly PlayerCardData[]): BestPlayerScore[] {
-  return players.map((entry) => ({
-    playerId: entry.id,
-    bestFinalScore: Number(entry.playerCode),
-    metricScores: { attack: 9, defence: 8, tactics: 7, physical: 6 },
-  }))
-}
-
 function lineupOf(players: readonly PlayerCardData[]) {
-  return buildIdealSevenLineup({
-    players,
-    metrics: TEST_METRICS,
-    bestScores: bestScores(players),
-  })
+  return buildIdealSevenLineup({ players })
 }
 
 function ids(players: readonly { player: PlayerCardData }[]): string[] {
@@ -146,17 +132,6 @@ describe('buildIdealSevenLineup', () => {
         player({ id: '15', position: 'RW', best: 15 }),
         player({ id: '14', position: 'ST', best: 14 }),
       ],
-      metrics: TEST_METRICS,
-      bestScores: bestScores([
-        player({ id: '20', position: 'GK', best: 20 }),
-        player({ id: '19', position: 'CB', best: 19 }),
-        lowerRating,
-        higherRating,
-        player({ id: '17', position: 'CM', best: 17 }),
-        player({ id: '16', position: 'CM', best: 16 }),
-        player({ id: '15', position: 'RW', best: 15 }),
-        player({ id: '14', position: 'ST', best: 14 }),
-      ]),
     })
 
     expect(ids(lineup?.back ?? [])).toContain('21')
@@ -255,22 +230,6 @@ describe('buildIdealSevenLineup', () => {
     ).toBe('18')
   })
 
-  it('returns null when the league has no active metrics', () => {
-    const lineup = buildIdealSevenLineup({
-      players: [player({ id: '20', position: 'GK', best: 20 })],
-      metrics: [buildMetric({ maximum_score: 0 })],
-      bestScores: [
-        {
-          playerId: '20',
-          bestFinalScore: 20,
-          metricScores: { attack: 9 },
-        },
-      ],
-    })
-
-    expect(lineup).toBeNull()
-  })
-
   it('only includes players with full confidence', () => {
     const lineup = lineupOf([
       player({ id: '20', position: 'GK', best: 20 }),
@@ -285,4 +244,28 @@ describe('buildIdealSevenLineup', () => {
 
     expect(lineup?.attack.player.id).toBe('14')
   })
+})
+
+it('uses the existing global rating without renormalising the eligible subset', () => {
+  const players = [
+    player({ id: '1', position: 'GK', best: 90 }),
+    player({ id: '2', position: 'CB', best: 80 }),
+    player({ id: '3', position: 'CB', best: 75 }),
+    player({ id: '4', position: 'CM', best: 70 }),
+    player({ id: '5', position: 'CM', best: 65 }),
+    player({ id: '6', position: 'RW', best: 60 }),
+    player({ id: '7', position: 'ST', best: 55 }),
+  ]
+  const lineup = lineupOf(players)!
+  const selected = [
+    lineup.goalkeeper,
+    ...lineup.back,
+    ...lineup.middle,
+    lineup.attack,
+  ]
+  for (const entry of selected) {
+    expect(entry.displayRating).toBe(entry.player.cardRating)
+    expect(entry.player).toBe(players.find((p) => p.id === entry.player.id))
+  }
+  expect(lineup.totalRating).toBe(495)
 })

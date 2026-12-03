@@ -176,17 +176,6 @@ export function calculateConfidencePct(matchesPlayedInWindow: number): number {
   return raw > 60 ? 100 : raw
 }
 
-export function applyConfidenceAdjustment(
-  cardRating: number,
-  rawConfidencePct: number,
-): number {
-  return clamp(
-    Math.floor(cardRating - 10 * ((100 - rawConfidencePct) / 100)),
-    CARD_RATING_MIN,
-    CARD_RATING_MAX,
-  )
-}
-
 /**
  * Converts a 0–10 average onto the 0–99 scale shown on cards.
  *

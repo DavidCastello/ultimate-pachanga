@@ -12,7 +12,7 @@
 -- ============================================================================
 
 begin;
-select plan(14);
+select plan(16);
 
 delete from public.league_members;
 
@@ -94,7 +94,7 @@ values (
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000b'),
-  85000000.00::numeric,
+  95000000.00::numeric,
   'a player with no matches is worth exactly what the administrator said'
 );
 
@@ -110,7 +110,7 @@ select is(
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000c'),
-  62000000.00::numeric,
+  72000000.00::numeric,
   'a player with no matches and no estimate sits at the centre rating'
 );
 
@@ -119,11 +119,28 @@ select is(
 select is(
   (select card_rating from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000b'),
-  85,
+  95,
   'an estimate becomes a provisional rating while there is no match history'
 );
 
 -- ---------------------------------------------------------------------------
+-- Changing provisional prices must not change the scored population.
+create temporary table scored_before_estimate as
+select card_rating, market_value_gbp from public.player_market_values
+where player_id = '77777777-7777-4777-8777-00000000000a';
+update public.players set estimated_market_value_gbp = 1000000000
+where id = '77777777-7777-4777-8777-00000000000c';
+select is(
+  (select card_rating from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  (select card_rating from scored_before_estimate),
+  'a provisional price cannot move another player in the Gaussian rating'
+);
+select is(
+  (select market_value_gbp from public.player_market_values where player_id = '77777777-7777-4777-8777-00000000000a'),
+  (select market_value_gbp from scored_before_estimate),
+  'a provisional price cannot change another player market value'
+);
+
 -- The first real result retires it
 -- ---------------------------------------------------------------------------
 
@@ -143,7 +160,7 @@ values (
 select is(
   (select market_value_gbp from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000b'),
-  45000000.00::numeric,
+  54000000.00::numeric,
   'one match played and the estimate is gone, however wrong it turned out'
 );
 
@@ -195,7 +212,7 @@ select is(
 select is(
   (select card_rating from public.player_market_values
    where player_id = '77777777-7777-4777-8777-00000000000a'),
-  63,
+  72,
   'and still counts towards the spread everybody else is rated against'
 );
 
